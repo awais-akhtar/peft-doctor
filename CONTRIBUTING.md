@@ -27,3 +27,5 @@ Good pull requests usually include:
 - docs when a command or public API changes
 
 PEFT Doctor should stay practical. Warnings should explain what was detected, why it matters, and the next fix to try.
+
+Keep credentials, private research notes, downloaded model files, datasets, and generated scratch output out of commits. The repository's `.gitignore` includes common local-only paths and file patterns; review `git status --ignored --short` before staging files from a training run.

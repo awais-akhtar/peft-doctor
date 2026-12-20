@@ -17,3 +17,19 @@ env/
 .vscode/
 *.log
 *.jsonl.tmp
+
+# Local credentials and machine-specific settings.
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Private working notes and generated scratch output.
+/.internal-notes/
+/.research/
+/private-notes/
+/scratch/
+*.private.md
+*.draft.local.md
+*.scratch.md
+/artifacts-local/

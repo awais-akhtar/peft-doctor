@@ -1273,6 +1273,17 @@ peft-doctor conflicts data.jsonl --threshold 0.82 --limit 5000
 
 String similarity produces candidates, not proof of contradictory or incorrect answers.
 
+## `peft-doctor dataset-drift`
+
+Compare two JSON, JSONL, or CSV dataset snapshots before replacing a training or evaluation input:
+
+```bash
+peft-doctor dataset-drift data-v1.jsonl data-v2.jsonl
+peft-doctor dataset-drift data-v1.jsonl data-v2.jsonl --limit 20000 --output markdown
+```
+
+The report includes row counts, field-presence changes, recognized text length, empty-text and answer counts, duplicate normalized text, and exact normalized text overlap. It compares at most `--limit` readable object rows in each file. This is a structural regression check; it does not measure semantic coverage, label correctness, or model quality.
+
 ## `peft-doctor coverage`
 
 Compare dataset text to user-supplied task keywords in YAML/JSON:

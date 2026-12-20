@@ -382,6 +382,58 @@ def find_dataset_conflicts(dataset: Path, *, threshold: float = 0.82, limit: int
     return report
 
 
+def compare_dataset_drift(baseline: Path, candidate: Path, *, limit: int = 100000) -> DiagnosisReport:
+    """Compare observable structure and exact row overlap across two dataset revisions."""
+    report = DiagnosisReport(metadata={"baseline": str(baseline), "candidate": str(candidate), "rows_per_file_limit": limit})
+    try:
+        baseline_rows = _rows(baseline, limit=limit)
+        candidate_rows = _rows(candidate, limit=limit)
+    except Exception as exc:
+        report.add("drift.dataset_unreadable", "A dataset could not be read", "error", str(exc), "Check both paths and use supported JSON, JSONL, or CSV files.")
+        return report
+    if not baseline_rows or not candidate_rows:
+        report.add("drift.empty_dataset", "A dataset has no readable object rows", "error", "Both inputs must contain at least one JSON object row.")
+        return report
+
+    def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
+        texts = [_text(row) for row in rows]
+        normalized = [" ".join(text.casefold().split()) for text in texts if text.strip()]
+        counts = Counter(normalized)
+        keys = Counter(key for row in rows for key in row)
+        answer_rows = sum(bool(_answer(row)) for row in rows if _has_answer_field(row))
+        return {
+            "rows": len(rows),
+            "keys": dict(sorted(keys.items())),
+            "average_text_characters": round(sum(map(len, texts)) / len(rows), 2),
+            "empty_text_rows": sum(not text.strip() for text in texts),
+            "answer_rows": answer_rows,
+            "duplicate_rows": sum(count - 1 for count in counts.values() if count > 1),
+            "row_hashes": {hashlib.sha256(text.encode("utf-8")).hexdigest() for text in normalized},
+        }
+
+    before, after = summarize(baseline_rows), summarize(candidate_rows)
+    baseline_hashes, candidate_hashes = before.pop("row_hashes"), after.pop("row_hashes")
+    shared = len(baseline_hashes & candidate_hashes)
+    report.metadata.update({"baseline_summary": before, "candidate_summary": after, "exact_rows_shared": shared})
+    report.add("drift.row_count", "Dataset row count", "info", f"{before['rows']} baseline rows; {after['rows']} candidate rows.", baseline=before["rows"], candidate=after["rows"], change=after["rows"] - before["rows"])
+    avg_delta = after["average_text_characters"] - before["average_text_characters"]
+    report.add("drift.text_length", "Average recognized text length", "info", f"{before['average_text_characters']:.2f} baseline characters; {after['average_text_characters']:.2f} candidate characters (change {avg_delta:+.2f}).", baseline=before["average_text_characters"], candidate=after["average_text_characters"], change=round(avg_delta, 2))
+    added_keys = sorted(set(after["keys"]) - set(before["keys"]))
+    removed_keys = sorted(set(before["keys"]) - set(after["keys"]))
+    changed_keys = {key: {"baseline": before["keys"].get(key, 0), "candidate": after["keys"].get(key, 0)} for key in sorted(set(before["keys"]) | set(after["keys"])) if before["keys"].get(key, 0) != after["keys"].get(key, 0)}
+    if added_keys or removed_keys or changed_keys:
+        report.add("drift.schema_changed", "Dataset field coverage changed", "warning", f"Added fields: {added_keys or 'none'}; removed fields: {removed_keys or 'none'}; changed field row counts: {changed_keys or 'none'}.", added_fields=added_keys, removed_fields=removed_keys, changed_field_counts=changed_keys)
+    else:
+        report.add("drift.schema_stable", "Dataset field coverage is unchanged", "ok", "Field presence counts match across the examined rows.")
+    for metric, title in (("empty_text_rows", "Rows with no recognized text"), ("answer_rows", "Rows with non-empty answers"), ("duplicate_rows", "Duplicate normalized text rows")):
+        delta = after[metric] - before[metric]
+        if delta:
+            report.add(f"drift.{metric}", title, "warning", f"Baseline: {before[metric]}; candidate: {after[metric]} (change {delta:+d}).", baseline=before[metric], candidate=after[metric], change=delta)
+    report.add("drift.exact_overlap", "Exact normalized text overlap", "info", f"{shared} unique normalized text rows occur in both inputs.", shared_unique_rows=shared, baseline_unique_rows=len(baseline_hashes), candidate_unique_rows=len(candidate_hashes))
+    report.add("drift.limit_note", "Comparison scope", "info", "Comparison is limited to the first readable rows selected from each file. Structural and exact-text changes do not establish a change in model quality.", rows_per_file_limit=limit)
+    return report
+
+
 def plan_training_coverage(dataset: Path, tasks_path: Path, *, limit: int = 10000) -> DiagnosisReport:
     report = DiagnosisReport(metadata={"dataset": str(dataset), "tasks": str(tasks_path)})
     try:

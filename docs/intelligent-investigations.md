@@ -95,6 +95,15 @@ peft-doctor conflicts data.jsonl --threshold 0.82 --limit 5000
 
 Candidate rows have similar prompt text and different answers. Similarity is a string heuristic; every pair needs human review.
 
+## Compare dataset revisions
+
+```bash
+peft-doctor dataset-drift data-v1.jsonl data-v2.jsonl
+peft-doctor dataset-drift data-v1.jsonl data-v2.jsonl --limit 20000 --output markdown
+```
+
+The report compares row counts, field presence counts, recognized text length, empty-text rows, non-empty answer rows, duplicate normalized text rows, and exact normalized text overlap. It reads at most the selected number of object rows per file. These structural measurements can identify a change worth reviewing; they do not establish whether the candidate data is better or whether model quality will change.
+
 ## Plan task coverage
 
 Create `tasks.yaml`:

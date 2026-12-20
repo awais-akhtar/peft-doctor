@@ -365,6 +365,7 @@ peft-doctor inspect-objective data.jsonl --row 42
 peft-doctor gradients gradient-summary.json
 peft-doctor minimize failure.json --allow-execution --budget-runs 10
 peft-doctor conflicts data.jsonl
+peft-doctor dataset-drift data-v1.jsonl data-v2.jsonl
 peft-doctor coverage data.jsonl --tasks tasks.yaml
 peft-doctor privacy data.jsonl --redacted-output data.redacted.jsonl
 peft-doctor strategy requirements.yaml
@@ -385,6 +386,7 @@ The [investigation guide](https://github.com/awais-akhtar/peft-doctor/blob/main/
 | `gradients` | Inspect a JSON summary of trainable gradients and updates | `peft-doctor gradients gradient-summary.json` |
 | `minimize` | Reduce a reproducible JSONL failure under a run budget | `peft-doctor minimize failure.json --allow-execution --budget-runs 10` |
 | `conflicts` | Find similar questions with differing answers for review | `peft-doctor conflicts data.jsonl --threshold 0.82` |
+| `dataset-drift` | Compare dataset structure, answer coverage, duplicates, and exact text overlap across snapshots | `peft-doctor dataset-drift data-v1.jsonl data-v2.jsonl` |
 | `coverage` | Compare data against task markers supplied in YAML/JSON | `peft-doctor coverage data.jsonl --tasks tasks.yaml` |
 | `privacy` | Scan common sensitive patterns and optionally redact a copy | `peft-doctor privacy data.jsonl --redacted-output clean.jsonl` |
 | `strategy` | Compare prompt, retrieval, and fine-tuning considerations | `peft-doctor strategy requirements.yaml` |

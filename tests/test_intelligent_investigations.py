@@ -9,6 +9,7 @@ from peft_doctor.cli import app
 from peft_doctor.intelligence import (
     advise_strategy,
     answer_with_evidence,
+    compare_dataset_drift,
     collect_gradient_snapshot,
     find_dataset_conflicts,
     inspect_gradient_snapshot,
@@ -197,6 +198,31 @@ def test_strategy_advisor_uses_requirements_without_quality_claims(tmp_path):
     assert {"strategy.retrieval", "strategy.finetune", "strategy.privacy", "strategy.evaluation"} <= codes
 
 
+def test_dataset_drift_reports_schema_and_duplicate_changes(tmp_path):
+    baseline = _jsonl(tmp_path / "baseline.jsonl", [{"prompt": "Question", "answer": "Answer"}])
+    candidate = _jsonl(tmp_path / "candidate.jsonl", [
+        {"prompt": "Question", "answer": "Answer", "source": "set-a"},
+        {"prompt": "Question", "answer": "Answer", "source": "set-a"},
+        {"prompt": "", "answer": ""},
+    ])
+
+    report = compare_dataset_drift(baseline, candidate)
+    codes = _issue_codes(report)
+
+    assert {"drift.row_count", "drift.text_length", "drift.schema_changed", "drift.duplicate_rows", "drift.empty_text_rows", "drift.exact_overlap"} <= codes
+    assert report.metadata["exact_rows_shared"] == 1
+    assert report.metadata["candidate_summary"]["rows"] == 3
+
+
+def test_dataset_drift_handles_empty_and_unreadable_inputs(tmp_path):
+    empty = tmp_path / "empty.jsonl"
+    empty.write_text("", encoding="utf-8")
+    missing = tmp_path / "missing.jsonl"
+
+    assert "drift.empty_dataset" in _issue_codes(compare_dataset_drift(empty, empty))
+    assert "drift.dataset_unreadable" in _issue_codes(compare_dataset_drift(missing, empty))
+
+
 def test_hardware_plan_checks_memory_and_measured_time():
     report = plan_hardware("llama-3-8b", 16, 2, dataset_tokens=100000, measured_tokens_per_second=1)
 
@@ -264,7 +290,7 @@ def test_local_evidence_assistant_cites_matching_lines(tmp_path):
 
 def test_new_cli_commands_are_registered_and_invokable():
     runner = CliRunner()
-    commands = ["investigate", "inspect-objective", "gradients", "minimize", "conflicts", "coverage", "privacy", "strategy", "plan", "compose-plan", "serving-check", "next-experiment", "investigate-distributed", "assistant"]
+    commands = ["investigate", "inspect-objective", "gradients", "minimize", "conflicts", "dataset-drift", "coverage", "privacy", "strategy", "plan", "compose-plan", "serving-check", "next-experiment", "investigate-distributed", "assistant"]
 
     for command in commands:
         result = runner.invoke(app, [command, "--help"])

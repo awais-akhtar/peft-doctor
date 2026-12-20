@@ -45,6 +45,7 @@ from .fixer import repair_config_file, repair_dataset_file, repair_python_file
 from .intelligence import (
     advise_strategy,
     answer_with_evidence,
+    compare_dataset_drift,
     find_dataset_conflicts,
     inspect_gradient_snapshot,
     inspect_objective,
@@ -1611,6 +1612,18 @@ def conflicts_command(
     """Find similar prompts with different answers for human review."""
 
     _print_report(find_dataset_conflicts(dataset, threshold=threshold, limit=limit), output)
+
+
+@app.command("dataset-drift")
+def dataset_drift_command(
+    baseline: Path = typer.Argument(..., help="Earlier dataset snapshot (JSON, JSONL, or CSV)."),
+    candidate: Path = typer.Argument(..., help="Candidate dataset revision to compare."),
+    limit: int = typer.Option(100000, "--limit", min=1, max=500000, help="Maximum rows read from each file."),
+    output: str = typer.Option("table", "--output", "-o", help="Output format: table, json, or markdown."),
+) -> None:
+    """Compare dataset structure and exact text overlap across revisions."""
+
+    _print_report(compare_dataset_drift(baseline, candidate, limit=limit), output)
 
 
 @app.command("coverage")
